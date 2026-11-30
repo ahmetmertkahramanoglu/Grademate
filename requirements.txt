@@ -1,0 +1,12 @@
+# App
+streamlit>=1.40
+SQLAlchemy>=2.0
+APScheduler>=3.10,<4
+google-api-python-client>=2.150
+google-auth-oauthlib>=1.2
+docker>=7.1
+python-dotenv>=1.0
+
+# Development
+pytest>=8.0
+ruff>=0.8
