@@ -1,0 +1,7 @@
+import streamlit as st
+
+st.set_page_config(page_title="GradeMate - Report", page_icon="🎓")
+st.title("📊 Report")
+st.info("🚧 Coming soon - Step 4 skeleton.")
+st.write("Class report will be here.")
+st.write("Averages, top 3 error tags, CSV. (Step 22)")
