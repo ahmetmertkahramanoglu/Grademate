@@ -80,7 +80,7 @@ with st.form("assignment_form"):
         criteria_inputs.append((name, points))
 
     st.subheader("Test cases")
-    test_count = st.number_input("How many test cases?", min_value=0, max_value=10, value=1)
+    test_count = st.number_input("How many test cases?", min_value=1, max_value=10, value=1)
     test_inputs = []
     for i in range(int(test_count)):
         test_input = st.text_area(f"Test {i + 1} input", key=f"test_input_{i}")
