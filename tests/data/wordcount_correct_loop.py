@@ -1,7 +1,7 @@
 def word_count(text):
     words = text.split()
     count = 0
-    for w in words:
+    for _w in words:
         count += 1
     return count
 
