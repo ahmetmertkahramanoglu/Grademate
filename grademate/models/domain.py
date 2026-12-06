@@ -298,3 +298,17 @@ class AuditEntry(Base):
     action: Mapped[str] = mapped_column(String(64))  # e.g. "proposal_created", "approved"
     details: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class SessionHandoff(Base):
+    """Short-lived, single-use authentication handoff."""
+
+    __tablename__ = "session_handoffs"
+
+    token_hash: Mapped[str] = mapped_column(
+        String(64), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE")
+    )
+    expires_at: Mapped[int] = mapped_column(index=True)

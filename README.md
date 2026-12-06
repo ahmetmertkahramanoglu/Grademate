@@ -11,7 +11,7 @@ and feedback are returned to students only after instructor approval.
 
 ## Tech stack
 Python 3.11, Streamlit, Google Classroom & Drive APIs, SQLite (SQLAlchemy), APScheduler,
-LLM API, Docker, Cloudflare Tunnel
+LLM API, Docker, Cloudflare Tunnel, Starlette and Uvicorn (OAuth callback server)
 
 ## Project structure
 ```
@@ -36,6 +36,58 @@ docs/decisions/      short decision records
    ```
 3. Copy `.env.example` to `.env` and fill in the values. Never commit `.env`.
 4. Check that everything works: `ruff check .` and `pytest`.
+
+## Running GradeMate with Google OAuth
+
+### Google OAuth configuration
+
+- Place the shared `client_secret.json` file in the project root.
+- Use a Google account registered as a test user in the GradeMate Google Cloud project.
+- Ensure that the following redirect URI is registered in the Google OAuth client:
+  `http://localhost:8502/callback`
+- Ensure that your local `.env` contains the following settings:
+
+```
+GOOGLE_CLIENT_SECRET_FILE=client_secret.json
+PUBLIC_BASE_URL=http://localhost:8501
+GOOGLE_REDIRECT_URI=http://localhost:8502/callback
+```
+
+Keep your other existing `.env` settings unchanged.
+
+### Start the application
+
+Install the updated dependencies:
+
+```
+pip install -r requirements.txt
+```
+
+Open two terminals in the project root and activate the virtual environment in both.
+
+Terminal 1 — OAuth callback server:
+
+```
+python -m uvicorn grademate.services.oauth_callback:app --host 127.0.0.1 --port 8502 --no-access-log
+```
+
+Terminal 2 — Streamlit application:
+
+```
+python -m streamlit run app/Home.py
+```
+
+Open `http://localhost:8501` and select **Sign in with Google**.
+
+Instructors can view their active Google Classroom courses after signing in.
+
+### Security notes
+
+- Never commit `.env`, `client_secret.json`, `tokens/`, or local database files.
+- Google OAuth credentials are stored locally in `tokens/`.
+- The Google OAuth application is currently in Testing mode.
+- Both servers must remain running during local development.
+- The current two-port configuration is for local development. Public HTTPS deployment through Cloudflare Tunnel requires additional routing configuration.
 
 ## Workflow
 - `main` is protected: it always contains a working version; no direct pushes.

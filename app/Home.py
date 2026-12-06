@@ -1,29 +1,124 @@
 import streamlit as st
+from auth_helper import get_current_user, get_factory, logout
 
-st.set_page_config(page_title="GradeMate", page_icon="🎓", layout="wide")
+from grademate.db import session_scope
+from grademate.models.domain import Role
+from grademate.services.course_service import (
+    fetch_instructor_courses,
+    sync_instructor_courses,
+)
 
-st.title("🎓 GradeMate")
+st.set_page_config(
+    page_title="GradeMate",
+    page_icon="📋",
+    layout="wide",
+)
+
+st.title("📋 GradeMate")
 st.write(
     "AI-assisted grading assistant working alongside "
     "Google Classroom. The AI only proposes grades. "
     "No grade reaches a student without approval."
 )
+
+user = get_current_user()
+
+if user is None:
+    st.subheader("Welcome to GradeMate")
+
+    st.write(
+        "Sign in with your Google account to access "
+        "your Google Classroom courses."
+    )
+
+    st.link_button(
+        "Sign in with Google",
+        "http://localhost:8502/login",
+        type="primary",
+    )
+
+    st.info(
+        "Please use a Google account registered "
+        "for GradeMate testing."
+    )
+
+    st.stop()
+
+with st.sidebar:
+    st.subheader("Account")
+    st.write(user["display_name"])
+    st.caption(user["email"])
+    st.write(f"Role: {user['role'].value.title()}")
+
+    if st.button("Sign out"):
+        logout()
+
+st.success(f"Welcome, {user['display_name']}!")
+
 st.info("👈 Use the pages on the left.")
+if user["role"] is Role.INSTRUCTOR:
+    st.subheader("Your Google Classroom courses")
+
+    if "classroom_courses" not in st.session_state:
+        try:
+            with st.spinner("Loading Google Classroom courses..."):
+                courses = fetch_instructor_courses(user["id"])
+
+                with session_scope(get_factory()) as session:
+                    sync_instructor_courses(
+                        session,
+                        user["id"],
+                        courses,
+                    )
+
+                st.session_state["classroom_courses"] = courses
+
+        except Exception:
+            st.error(
+                "Could not load Google Classroom courses. "
+                "Please try again or sign in again."
+            )
+
+    if "classroom_courses" in st.session_state:
+        courses = st.session_state["classroom_courses"]
+
+        if not courses:
+            st.info("No active Google Classroom courses found.")
+
+        else:
+            for course in courses:
+                course_name = course["name"]
+
+                if course["section"]:
+                    course_name += f" ({course['section']})"
+
+                st.write(f"- {course_name}")
+
+    if st.button("Refresh courses"):
+        st.session_state.pop("classroom_courses", None)
+        st.rerun()
+
+    st.divider()
 
 col1, col2, col3 = st.columns(3)
+
 with col1:
     st.metric("Active assignments", "0")
+
 with col2:
     st.metric("Waiting for review", "0")
+
 with col3:
     st.metric("Returned", "0")
 
 st.divider()
 st.subheader("How it will work")
+
 st.markdown(
     "1. **Assignments** - Create, add rubric, publish (Steps 8, 10)\n"
     "2. **Review** - Edit proposal, approve (Step 18)\n"
     "3. **Report** - Class report + CSV (Step 22)\n"
     "4. **Feedback** - Student sees own feedback (Step 20)"
 )
-st.caption("Skeleton - Step 4")
+
+st.caption("GradeMate - Google Classroom Integration")
