@@ -6,6 +6,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from grademate.config import load_settings
+
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -23,7 +25,7 @@ from grademate.models.domain import (  # noqa: E402
     TestCase,
 )
 
-DATABASE_URL = "sqlite:///data/grademate.db"
+DATABASE_URL = load_settings().database_url
 
 
 @st.cache_resource
@@ -56,6 +58,10 @@ if not courses:
 
 course_name = st.selectbox("Course", course_names)
 
+# Ahmet follow-up: count inputs above the form, so changing them updates rows immediately
+criterion_count = st.number_input("How many criteria?", min_value=1, max_value=10, value=2)
+test_count = st.number_input("How many test cases?", min_value=1, max_value=10, value=1)
+
 with st.form("assignment_form"):
     title = st.text_input("Title")
     description = st.text_area("Description")
@@ -64,7 +70,6 @@ with st.form("assignment_form"):
     max_points = st.number_input("Max points", min_value=1, value=100)
 
     st.subheader("Rubric criteria")
-    criterion_count = st.number_input("How many criteria?", min_value=1, max_value=10, value=2)
     criteria_inputs = []
     for i in range(int(criterion_count)):
         col_a, col_b = st.columns([3, 1])
@@ -80,7 +85,6 @@ with st.form("assignment_form"):
         criteria_inputs.append((name, points))
 
     st.subheader("Test cases")
-    test_count = st.number_input("How many test cases?", min_value=1, max_value=10, value=1)
     test_inputs = []
     for i in range(int(test_count)):
         test_input = st.text_area(f"Test {i + 1} input", key=f"test_input_{i}")
@@ -93,6 +97,11 @@ with st.form("assignment_form"):
     submitted = st.form_submit_button("Save assignment")
 
 if submitted:
+    # Ahmet follow-up: expected output cannot be empty
+    for _, expected in test_inputs:
+        if not expected.strip():
+            st.error("Expected output cannot be empty.")
+            st.stop()
     if not title.strip():
         st.error("Title cannot be empty.")
         st.stop()
