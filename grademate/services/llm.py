@@ -113,7 +113,7 @@ class LLMClient(Protocol):
 class GeminiClient:
     """HostedLLMClient for Google Gemini (google-genai package)."""
 
-    def __init__(self, api_key: str, model: str = "gemini-2.5-flash", client=None):
+    def __init__(self, api_key: str, model: str = "gemini-3.5-flash-lite", client=None):
         if not api_key and client is None:
             raise LLMError("LLM_API_KEY is empty: add your Gemini API key to .env")
         self.model = model
