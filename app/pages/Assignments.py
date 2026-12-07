@@ -77,6 +77,10 @@ course_id = st.selectbox(
     format_func=lambda course_id: course_options[course_id],
 )
 
+# Count inputs sit above the form so changing them updates the rows immediately
+criterion_count = st.number_input("How many criteria?", min_value=1, max_value=10, value=2)
+test_count = st.number_input("How many test cases?", min_value=1, max_value=10, value=1)
+
 with st.form("assignment_form"):
     title = st.text_input("Title")
     description = st.text_area("Description")
@@ -85,13 +89,6 @@ with st.form("assignment_form"):
     max_points = st.number_input("Max points", min_value=1, value=100)
 
     st.subheader("Rubric criteria")
-    criterion_count = st.number_input(
-        "How many criteria?",
-        min_value=1,
-        max_value=10,
-        value=2,
-    )
-
     criteria_inputs = []
 
     for i in range(int(criterion_count)):
@@ -114,14 +111,6 @@ with st.form("assignment_form"):
         criteria_inputs.append((name, points))
 
     st.subheader("Test cases")
-
-    test_count = st.number_input(
-        "How many test cases?",
-        min_value=1,
-        max_value=10,
-        value=1,
-    )
-
     test_inputs = []
 
     for i in range(int(test_count)):
@@ -140,6 +129,11 @@ with st.form("assignment_form"):
     submitted = st.form_submit_button("Save assignment")
 
 if submitted:
+    for _, expected in test_inputs:
+        if not expected.strip():
+            st.error("Expected output cannot be empty.")
+            st.stop()
+
     if not title.strip():
         st.error("Title cannot be empty.")
         st.stop()
