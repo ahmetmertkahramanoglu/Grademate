@@ -62,7 +62,7 @@ def main() -> None:
         rows = [r for r in rows if r["assignment"] == args.only]
 
     within, compared = 0, 0
-    print(f"{'file':40} {'status':22} {'AI':>5} {'hand':>5}  note")
+    print(f"{'file':40} {'status':22} {'AI':>5} {'hand':>5}")
     for row in rows:
         code = (DATA_DIR / row["file"]).read_text(encoding="utf-8")
         outcome = service.evaluate_code(code, assignments[row["assignment"]])
@@ -72,8 +72,9 @@ def main() -> None:
             compared += 1
             within += abs(ai - hand) <= 1.0  # 10% of 10 points
         ai_text = f"{ai:5.1f}" if ai is not None else "    -"
-        note = outcome.manual_reason or ""
-        print(f"{row['file']:40} {outcome.status.value:22} {ai_text} {hand:5.1f}  {note[:60]}")
+        print(f"{row['file']:40} {outcome.status.value:22} {ai_text} {hand:5.1f}")
+        if outcome.manual_reason:
+            print(f"    -> {outcome.manual_reason}")
 
     print(f"\n{len(rows)} files evaluated, none crashed.")
     if compared:
