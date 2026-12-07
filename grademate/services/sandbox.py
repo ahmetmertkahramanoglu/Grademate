@@ -10,6 +10,7 @@ Each test case runs in a fresh, throw-away container:
 The program gets the test input on stdin; its stdout is compared with the expected output.
 """
 
+import os
 import tempfile
 import time
 from dataclasses import dataclass
@@ -66,6 +67,11 @@ class SandboxRunner:
         with tempfile.TemporaryDirectory(prefix="grademate-") as tmp:
             Path(tmp, "main.py").write_text(code, encoding="utf-8")
             Path(tmp, "input.txt").write_text(stdin or "", encoding="utf-8")
+            # The container runs as "nobody", so it must be able to read the mounted files.
+            # (On Linux the temp folder is private to the current user by default.)
+            os.chmod(tmp, 0o755)
+            for name in ("main.py", "input.txt"):
+                os.chmod(Path(tmp, name), 0o644)
 
             started = time.monotonic()
             container = self.client.containers.run(
