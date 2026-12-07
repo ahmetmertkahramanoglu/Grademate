@@ -13,6 +13,7 @@ class Settings:
     database_url: str
     llm_api_key: str
     sync_interval_minutes: int
+    google_redirect_uri: str = "http://localhost:8502/callback"
 
 
 def load_settings() -> Settings:
@@ -23,4 +24,8 @@ def load_settings() -> Settings:
         database_url=os.getenv("DATABASE_URL", "sqlite:///data/grademate.db"),
         llm_api_key=os.getenv("LLM_API_KEY", ""),
         sync_interval_minutes=int(os.getenv("SYNC_INTERVAL_MINUTES", "10")),
+        google_redirect_uri=os.getenv(
+            "GOOGLE_REDIRECT_URI",
+            "http://localhost:8502/callback",
+        ),
     )

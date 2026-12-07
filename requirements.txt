@@ -6,7 +6,10 @@ google-api-python-client>=2.150
 google-auth-oauthlib>=1.2
 docker>=7.1
 python-dotenv>=1.0
+starlette>=1.10,<2
+uvicorn>=0.55,<1
 
 # Development
 pytest>=8.0
 ruff>=0.8
+httpx>=0.29,<1
