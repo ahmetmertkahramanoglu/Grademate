@@ -23,6 +23,3 @@ venv/
 Thumbs.db
 .vscode/
 .idea/
-
-.env
-client_secret.json
