@@ -14,6 +14,7 @@ class Settings:
     llm_api_key: str
     sync_interval_minutes: int
     google_redirect_uri: str = "http://localhost:8502/callback"
+    llm_model: str = "gemini-3.5-flash-lite"
 
 
 def load_settings() -> Settings:
@@ -28,4 +29,5 @@ def load_settings() -> Settings:
             "GOOGLE_REDIRECT_URI",
             "http://localhost:8502/callback",
         ),
+        llm_model=os.getenv("LLM_MODEL", "gemini-3.5-flash-lite"),
     )
