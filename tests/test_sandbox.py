@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 
@@ -35,6 +36,11 @@ class FakeClient:
 
     def run(self, image, command, **kwargs):
         self.run_kwargs = {"image": image, "command": command, **kwargs}
+        folder = next(iter(kwargs["volumes"]))
+        self.modes = {
+            name: os.stat(os.path.join(folder, name)).st_mode & 0o777
+            for name in (".", "main.py", "input.txt")
+        }
         return self.container
 
 
@@ -78,6 +84,12 @@ def test_container_is_locked_down_and_always_removed():
     assert kwargs["read_only"] is True
     assert list(kwargs["volumes"].values())[0]["mode"] == "ro"
     assert container.removed
+
+
+def test_mounted_files_are_readable_by_nobody():
+    _, client = run_with(FakeContainer(stdout=b"120"))
+    if os.name == "posix":  # Windows has no Unix file modes
+        assert client.modes == {".": 0o755, "main.py": 0o644, "input.txt": 0o644}
 
 
 def test_outputs_match_ignores_trailing_whitespace():
