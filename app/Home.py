@@ -1,5 +1,6 @@
 import streamlit as st
 from auth_helper import get_current_user, get_factory, logout
+from scheduler_helper import get_sync_scheduler
 
 from grademate.db import session_scope
 from grademate.models.domain import Role
@@ -14,6 +15,9 @@ st.set_page_config(
     layout="wide",
 )
 
+# Start the shared background submission scheduler.
+get_sync_scheduler()
+
 st.title("📋 GradeMate")
 st.write(
     "AI-assisted grading assistant working alongside "
@@ -26,10 +30,7 @@ user = get_current_user()
 if user is None:
     st.subheader("Welcome to GradeMate")
 
-    st.write(
-        "Sign in with your Google account to access "
-        "your Google Classroom courses."
-    )
+    st.write("Sign in with your Google account to access your Google Classroom courses.")
 
     st.link_button(
         "Sign in with Google",
@@ -37,10 +38,7 @@ if user is None:
         type="primary",
     )
 
-    st.info(
-        "Please use a Google account registered "
-        "for GradeMate testing."
-    )
+    st.info("Please use a Google account registered for GradeMate testing.")
 
     st.stop()
 
@@ -74,10 +72,7 @@ if user["role"] is Role.INSTRUCTOR:
                 st.session_state["classroom_courses"] = courses
 
         except Exception:
-            st.error(
-                "Could not load Google Classroom courses. "
-                "Please try again or sign in again."
-            )
+            st.error("Could not load Google Classroom courses. Please try again or sign in again.")
 
     if "classroom_courses" in st.session_state:
         courses = st.session_state["classroom_courses"]

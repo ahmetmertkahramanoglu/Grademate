@@ -7,7 +7,9 @@ import pytest
 from grademate.gateways.classroom import (
     create_classroom_client,
     create_coursework,
+    get_student_profile,
     list_instructor_courses,
+    list_turned_in_submissions,
 )
 
 
@@ -141,10 +143,11 @@ def test_list_courses_with_pagination(classroom_client):
 
     assert list_method.call_count == 3
 
-    assert [
-        call.kwargs["pageToken"]
-        for call in list_method.call_args_list
-    ] == [None, "page-2", "page-3"]
+    assert [call.kwargs["pageToken"] for call in list_method.call_args_list] == [
+        None,
+        "page-2",
+        "page-3",
+    ]
 
 
 def test_empty_page_with_next_page_token(classroom_client):
@@ -170,8 +173,8 @@ def test_empty_page_with_next_page_token(classroom_client):
 
 
 def test_classroom_api_error_is_propagated(classroom_client):
-    classroom_client.courses.return_value.list.return_value.execute.side_effect = (
-        RuntimeError("Classroom API unavailable")
+    classroom_client.courses.return_value.list.return_value.execute.side_effect = RuntimeError(
+        "Classroom API unavailable"
     )
 
     with pytest.raises(
@@ -192,10 +195,7 @@ def test_create_coursework(classroom_client):
         "maxPoints": 100,
     }
 
-    create_method = (
-        classroom_client.courses.return_value
-        .courseWork.return_value.create
-    )
+    create_method = classroom_client.courses.return_value.courseWork.return_value.create
 
     create_method.return_value.execute.return_value = {
         "id": "assignment-123",
@@ -218,14 +218,9 @@ def test_create_coursework(classroom_client):
 
 
 def test_create_coursework_api_error(classroom_client):
-    create_method = (
-        classroom_client.courses.return_value
-        .courseWork.return_value.create
-    )
+    create_method = classroom_client.courses.return_value.courseWork.return_value.create
 
-    create_method.return_value.execute.side_effect = (
-        RuntimeError("Classroom API unavailable")
-    )
+    create_method.return_value.execute.side_effect = RuntimeError("Classroom API unavailable")
 
     with pytest.raises(
         RuntimeError,
@@ -235,4 +230,188 @@ def test_create_coursework_api_error(classroom_client):
             Mock(),
             "course-123",
             {"title": "Python Assignment"},
+        )
+
+
+def test_list_turned_in_submissions():
+    credentials = Mock()
+
+    with patch("grademate.gateways.classroom.create_classroom_client") as mock_client:
+        classroom = mock_client.return_value
+
+        coursework = classroom.courses.return_value.courseWork.return_value
+        student_submissions = coursework.studentSubmissions.return_value
+        list_method = student_submissions.list
+
+        expected = [
+            {
+                "id": "submission-1",
+                "userId": "student-1",
+                "state": "TURNED_IN",
+            }
+        ]
+
+        list_method.return_value.execute.return_value = {"studentSubmissions": expected}
+
+        result = list_turned_in_submissions(
+            credentials,
+            "course-1",
+            "assignment-1",
+        )
+
+        assert result == expected
+
+        mock_client.assert_called_once_with(credentials)
+
+        list_method.assert_called_once_with(
+            courseId="course-1",
+            courseWorkId="assignment-1",
+            states=["TURNED_IN"],
+            pageSize=100,
+            pageToken=None,
+        )
+
+
+def test_list_turned_in_submissions_pagination():
+    credentials = Mock()
+
+    with patch("grademate.gateways.classroom.create_classroom_client") as mock_client:
+        classroom = mock_client.return_value
+
+        coursework = classroom.courses.return_value.courseWork.return_value
+        student_submissions = coursework.studentSubmissions.return_value
+        list_method = student_submissions.list
+
+        list_method.return_value.execute.side_effect = [
+            {
+                "studentSubmissions": [{"id": "submission-1", "state": "TURNED_IN"}],
+                "nextPageToken": "page-2",
+            },
+            {"studentSubmissions": [{"id": "submission-2", "state": "TURNED_IN"}]},
+        ]
+
+        result = list_turned_in_submissions(
+            credentials,
+            "course-1",
+            "assignment-1",
+        )
+
+        assert len(result) == 2
+        assert result[0]["id"] == "submission-1"
+        assert result[1]["id"] == "submission-2"
+
+        assert list_method.call_count == 2
+        assert list_method.call_args_list[0].kwargs["pageToken"] is None
+        assert list_method.call_args_list[1].kwargs["pageToken"] == "page-2"
+
+
+def test_list_turned_in_submissions_empty():
+    credentials = Mock()
+
+    with patch("grademate.gateways.classroom.create_classroom_client") as mock_client:
+        classroom = mock_client.return_value
+
+        coursework = classroom.courses.return_value.courseWork.return_value
+        student_submissions = coursework.studentSubmissions.return_value
+        list_method = student_submissions.list
+
+        list_method.return_value.execute.return_value = {}
+
+        result = list_turned_in_submissions(
+            credentials,
+            "course-1",
+            "assignment-1",
+        )
+
+        assert result == []
+
+
+def test_list_turned_in_submissions_api_error():
+    credentials = Mock()
+
+    with patch("grademate.gateways.classroom.create_classroom_client") as mock_client:
+        classroom = mock_client.return_value
+
+        coursework = classroom.courses.return_value.courseWork.return_value
+        student_submissions = coursework.studentSubmissions.return_value
+        list_method = student_submissions.list
+
+        list_method.return_value.execute.side_effect = RuntimeError("Classroom API error")
+
+        with pytest.raises(RuntimeError, match="Classroom API error"):
+            list_turned_in_submissions(
+                credentials,
+                "course-1",
+                "assignment-1",
+            )
+
+
+def test_get_student_profile(classroom_client):
+    credentials = Mock()
+
+    get_method = classroom_client.courses.return_value.students.return_value.get
+
+    get_method.return_value.execute.return_value = {
+        "profile": {
+            "id": "student-123",
+            "name": {
+                "fullName": "Test Student",
+            },
+            "emailAddress": "student@example.com",
+        }
+    }
+
+    result = get_student_profile(
+        credentials,
+        "course-123",
+        "student-123",
+    )
+
+    assert result == {
+        "google_id": "student-123",
+        "display_name": "Test Student",
+        "email": "student@example.com",
+    }
+
+    get_method.assert_called_once_with(
+        courseId="course-123",
+        userId="student-123",
+    )
+
+
+def test_get_student_profile_without_email(classroom_client):
+    get_method = classroom_client.courses.return_value.students.return_value.get
+
+    get_method.return_value.execute.return_value = {
+        "profile": {
+            "id": "student-456",
+            "name": {
+                "fullName": "Another Student",
+            },
+        }
+    }
+
+    result = get_student_profile(
+        Mock(),
+        "course-123",
+        "student-456",
+    )
+
+    assert result == {
+        "google_id": "student-456",
+        "display_name": "Another Student",
+        "email": "",
+    }
+
+
+def test_get_student_profile_api_error(classroom_client):
+    get_method = classroom_client.courses.return_value.students.return_value.get
+
+    get_method.return_value.execute.side_effect = RuntimeError("Classroom API unavailable")
+
+    with pytest.raises(RuntimeError, match="Classroom API unavailable"):
+        get_student_profile(
+            Mock(),
+            "course-123",
+            "student-789",
         )

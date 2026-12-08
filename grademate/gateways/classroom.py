@@ -24,12 +24,16 @@ def list_instructor_courses(
     page_token = None
 
     while True:
-        response = classroom.courses().list(
-            teacherId="me",
-            courseStates=["ACTIVE"],
-            pageSize=100,
-            pageToken=page_token,
-        ).execute()
+        response = (
+            classroom.courses()
+            .list(
+                teacherId="me",
+                courseStates=["ACTIVE"],
+                pageSize=100,
+                pageToken=page_token,
+            )
+            .execute()
+        )
 
         for course in response.get("courses", []):
             courses.append(
@@ -56,7 +60,75 @@ def create_coursework(
     """Create coursework in the selected Google Classroom course."""
     classroom = create_classroom_client(credentials)
 
-    return classroom.courses().courseWork().create(
-        courseId=course_id,
-        body=coursework,
-    ).execute()
+    return (
+        classroom.courses()
+        .courseWork()
+        .create(
+            courseId=course_id,
+            body=coursework,
+        )
+        .execute()
+    )
+
+
+def list_turned_in_submissions(
+    credentials: Credentials,
+    course_id: str,
+    coursework_id: str,
+) -> list[dict]:
+    """Retrieve all turned-in submissions for an assignment."""
+    classroom = create_classroom_client(credentials)
+
+    submissions = []
+    page_token = None
+
+    while True:
+        response = (
+            classroom.courses()
+            .courseWork()
+            .studentSubmissions()
+            .list(
+                courseId=course_id,
+                courseWorkId=coursework_id,
+                states=["TURNED_IN"],
+                pageSize=100,
+                pageToken=page_token,
+            )
+            .execute()
+        )
+
+        submissions.extend(response.get("studentSubmissions", []))
+
+        page_token = response.get("nextPageToken")
+
+        if not page_token:
+            break
+
+    return submissions
+
+
+def get_student_profile(
+    credentials: Credentials,
+    course_id: str,
+    student_id: str,
+) -> dict:
+    """Retrieve a student's profile from a Classroom course."""
+    classroom = create_classroom_client(credentials)
+
+    response = (
+        classroom.courses()
+        .students()
+        .get(
+            courseId=course_id,
+            userId=student_id,
+        )
+        .execute()
+    )
+
+    profile = response["profile"]
+
+    return {
+        "google_id": profile["id"],
+        "display_name": profile["name"]["fullName"],
+        "email": profile.get("emailAddress", ""),
+    }
