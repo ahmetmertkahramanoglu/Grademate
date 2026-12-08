@@ -4,16 +4,19 @@ from datetime import datetime, time
 
 import streamlit as st
 from auth_helper import get_factory, require_role
+from googleapiclient.errors import HttpError
 
 from grademate.db import session_scope
 from grademate.models.domain import (
     Assignment,
+    AssignmentStatus,
     Course,
     Role,
     RubricCriterion,
     TestCase,
     User,
 )
+from grademate.services.assignment_service import AssignmentService
 
 user = require_role(Role.INSTRUCTOR)
 
@@ -192,3 +195,77 @@ if submitted:
 
     st.success(f"Assignment '{title}' saved!")
     st.balloons()
+
+
+st.divider()
+st.subheader("Publish assignment")
+
+if message := st.session_state.pop("assignment_publish_success", None):
+    st.success(message)
+
+with session_scope(factory) as session:
+    drafts = (
+        session.query(Assignment)
+        .join(Assignment.course)
+        .filter(
+            Assignment.course_id == course_id,
+            Assignment.status == AssignmentStatus.DRAFT,
+            Assignment.classroom_coursework_id.is_(None),
+            Course.instructors.any(User.id == user["id"]),
+            ~Course.classroom_course_id.startswith("demo-course"),
+        )
+        .order_by(Assignment.id.desc())
+        .all()
+    )
+
+    draft_options = {
+        draft.id: f"{draft.title} (ID: {draft.id})"
+        for draft in drafts
+    }
+
+if not draft_options:
+    st.info("No draft assignments available for publishing.")
+
+else:
+    selected_assignment_id = st.selectbox(
+        "Select a draft assignment",
+        options=list(draft_options),
+        format_func=lambda assignment_id: draft_options[assignment_id],
+        key="publish_assignment_id",
+    )
+
+    st.caption("Assignment due times are interpreted as UTC+3.")
+
+    if st.button("Publish to Google Classroom", type="primary"):
+        try:
+            with st.spinner("Publishing assignment..."):
+                with session_scope(factory) as session:
+                    service = AssignmentService(session)
+
+                    published = service.publish(
+                        assignment_id=selected_assignment_id,
+                        user_id=user["id"],
+                    )
+
+                    published_title = published.title
+
+        except (ValueError, PermissionError) as exc:
+            st.error(str(exc))
+
+        except HttpError:
+            st.error(
+                "Google Classroom rejected the request. "
+                "Check Classroom before trying again."
+            )
+
+        except Exception:
+            st.error(
+                "Publishing could not be confirmed. "
+                "Check Google Classroom before retrying."
+            )
+
+        else:
+            st.session_state["assignment_publish_success"] = (
+                f"Assignment '{published_title}' published successfully!"
+            )
+            st.rerun()

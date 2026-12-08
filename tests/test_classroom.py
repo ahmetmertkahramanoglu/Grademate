@@ -6,6 +6,7 @@ import pytest
 
 from grademate.gateways.classroom import (
     create_classroom_client,
+    create_coursework,
     list_instructor_courses,
 )
 
@@ -178,3 +179,60 @@ def test_classroom_api_error_is_propagated(classroom_client):
         match="Classroom API unavailable",
     ):
         list_instructor_courses(Mock())
+
+
+def test_create_coursework(classroom_client):
+    credentials = Mock()
+
+    coursework = {
+        "title": "Python Assignment",
+        "description": "Write a Python program.",
+        "workType": "ASSIGNMENT",
+        "state": "PUBLISHED",
+        "maxPoints": 100,
+    }
+
+    create_method = (
+        classroom_client.courses.return_value
+        .courseWork.return_value.create
+    )
+
+    create_method.return_value.execute.return_value = {
+        "id": "assignment-123",
+        "state": "PUBLISHED",
+    }
+
+    result = create_coursework(
+        credentials,
+        "course-123",
+        coursework,
+    )
+
+    create_method.assert_called_once_with(
+        courseId="course-123",
+        body=coursework,
+    )
+
+    assert result["id"] == "assignment-123"
+    assert result["state"] == "PUBLISHED"
+
+
+def test_create_coursework_api_error(classroom_client):
+    create_method = (
+        classroom_client.courses.return_value
+        .courseWork.return_value.create
+    )
+
+    create_method.return_value.execute.side_effect = (
+        RuntimeError("Classroom API unavailable")
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Classroom API unavailable",
+    ):
+        create_coursework(
+            Mock(),
+            "course-123",
+            {"title": "Python Assignment"},
+        )

@@ -46,3 +46,17 @@ def list_instructor_courses(
             break
 
     return courses
+
+
+def create_coursework(
+    credentials: Credentials,
+    course_id: str,
+    coursework: dict,
+) -> dict:
+    """Create coursework in the selected Google Classroom course."""
+    classroom = create_classroom_client(credentials)
+
+    return classroom.courses().courseWork().create(
+        courseId=course_id,
+        body=coursework,
+    ).execute()
