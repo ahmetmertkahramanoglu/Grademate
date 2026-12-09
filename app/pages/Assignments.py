@@ -13,6 +13,7 @@ from grademate.models.domain import (
     Course,
     Role,
     RubricCriterion,
+    SubmissionStatus,
     TestCase,
     User,
 )
@@ -79,6 +80,69 @@ course_id = st.selectbox(
     options=list(course_options),
     format_func=lambda course_id: course_options[course_id],
 )
+
+# --- Step 12: Assignment list ---
+st.subheader("Assignments")
+
+with session_scope(factory) as session:
+    assignments = (
+        session.query(Assignment)
+        .join(Assignment.course)
+        .filter(
+            Assignment.course_id == course_id,
+            Course.instructors.any(User.id == user["id"]),
+        )
+        .order_by(Assignment.id.desc())
+        .all()
+    )
+
+    assignment_rows = []
+    for a in assignments:
+        # SUPERSEDED olan eski teslimleri sayma
+        current_count = sum(
+            1 for s in a.submissions
+            if s.status != SubmissionStatus.SUPERSEDED
+        )
+        assignment_rows.append({
+            "ID": a.id,
+            "Title": a.title,
+            "Status": a.status.value,
+            "Submissions": current_count,
+        })
+
+if not assignment_rows:
+    st.info("No assignments yet for this course.")
+else:
+    st.dataframe(assignment_rows, use_container_width=True)
+
+    selected_list_id = st.selectbox(
+        "Select an assignment to see submissions",
+        options=[r["ID"] for r in assignment_rows],
+        format_func=lambda aid: next(
+            r["Title"] for r in assignment_rows if r["ID"] == aid
+        ),
+        key="list_assignment_id",
+    )
+
+    with session_scope(factory) as session:
+        selected = session.get(Assignment, selected_list_id)
+        subs = [
+            s for s in selected.submissions
+            if s.status != SubmissionStatus.SUPERSEDED
+        ]
+
+    if not subs:
+        st.info("No submissions yet for this assignment.")
+    else:
+        sub_rows = []
+        for s in subs:
+            sub_rows.append({
+                "Student": s.student.display_name,
+                "Status": s.status.value,
+                "Turned in": str(s.turned_in_at) if s.turned_in_at else "-",
+                "Late": "Yes" if s.is_late else "No",
+            })
+        st.dataframe(sub_rows, use_container_width=True)
 
 # Count inputs sit above the form so changing them updates the rows immediately
 criterion_count = st.number_input("How many criteria?", min_value=1, max_value=10, value=2)
@@ -195,6 +259,7 @@ if submitted:
 
     st.success(f"Assignment '{title}' saved!")
     st.balloons()
+    st.rerun()
 
 
 st.divider()
