@@ -124,24 +124,23 @@ else:
         key="list_assignment_id",
     )
 
+    # Build the rows inside the session: student names are loaded lazily
     with session_scope(factory) as session:
         selected = session.get(Assignment, selected_list_id)
-        subs = [
-            s for s in selected.submissions
-            if s.status != SubmissionStatus.SUPERSEDED
-        ]
-
-    if not subs:
-        st.info("No submissions yet for this assignment.")
-    else:
-        sub_rows = []
-        for s in subs:
-            sub_rows.append({
+        sub_rows = [
+            {
                 "Student": s.student.display_name,
                 "Status": s.status.value,
                 "Turned in": str(s.turned_in_at) if s.turned_in_at else "-",
                 "Late": "Yes" if s.is_late else "No",
-            })
+            }
+            for s in selected.submissions
+            if s.status != SubmissionStatus.SUPERSEDED
+        ]
+
+    if not sub_rows:
+        st.info("No submissions yet for this assignment.")
+    else:
         st.dataframe(sub_rows, use_container_width=True)
 
 # Count inputs sit above the form so changing them updates the rows immediately
