@@ -7,9 +7,13 @@ import pytest
 from grademate.gateways.classroom import (
     create_classroom_client,
     create_coursework,
+    get_coursework,
     get_student_profile,
+    get_submission,
     list_instructor_courses,
     list_turned_in_submissions,
+    patch_grade,
+    return_submission,
 )
 
 
@@ -415,3 +419,237 @@ def test_get_student_profile_api_error(classroom_client):
             "course-123",
             "student-789",
         )
+
+
+def test_get_submission(classroom_client):
+    """Verify retrieval of a specific student submission."""
+    credentials = Mock()
+
+    resource = (
+        classroom_client.courses.return_value
+        .courseWork.return_value
+        .studentSubmissions.return_value
+    )
+
+    expected = {
+        "id": "submission-1",
+        "state": "TURNED_IN",
+    }
+
+    resource.get.return_value.execute.return_value = expected
+
+    result = get_submission(
+        credentials,
+        "course-1",
+        "coursework-1",
+        "submission-1",
+    )
+
+    resource.get.assert_called_once_with(
+        courseId="course-1",
+        courseWorkId="coursework-1",
+        id="submission-1",
+    )
+
+    assert result == expected
+
+
+def test_patch_grade(classroom_client):
+    """Verify that both Classroom grade fields are updated."""
+    credentials = Mock()
+
+    resource = (
+        classroom_client.courses.return_value
+        .courseWork.return_value
+        .studentSubmissions.return_value
+    )
+
+    expected = {
+        "id": "submission-1",
+        "draftGrade": 85.0,
+        "assignedGrade": 85.0,
+    }
+
+    resource.patch.return_value.execute.return_value = expected
+
+    result = patch_grade(
+        credentials,
+        "course-1",
+        "coursework-1",
+        "submission-1",
+        85.0,
+    )
+
+    resource.patch.assert_called_once_with(
+        courseId="course-1",
+        courseWorkId="coursework-1",
+        id="submission-1",
+        updateMask="draftGrade,assignedGrade",
+        body={
+            "draftGrade": 85.0,
+            "assignedGrade": 85.0,
+        },
+    )
+
+    assert result == expected
+
+
+def test_return_submission(classroom_client):
+    """Verify that a graded submission is returned."""
+    credentials = Mock()
+
+    resource = (
+        classroom_client.courses.return_value
+        .courseWork.return_value
+        .studentSubmissions.return_value
+    )
+
+    resource.return_.return_value.execute.return_value = {}
+
+    result = return_submission(
+        credentials,
+        "course-1",
+        "coursework-1",
+        "submission-1",
+    )
+
+    resource.return_.assert_called_once_with(
+        courseId="course-1",
+        courseWorkId="coursework-1",
+        id="submission-1",
+        body={},
+    )
+
+    assert result == {}
+
+
+def test_get_submission_api_error(classroom_client):
+    """Verify that submission retrieval errors are propagated."""
+    credentials = Mock()
+
+    resource = (
+        classroom_client.courses.return_value
+        .courseWork.return_value
+        .studentSubmissions.return_value
+    )
+
+    resource.get.return_value.execute.side_effect = RuntimeError(
+        "Classroom API error"
+    )
+
+    with pytest.raises(RuntimeError, match="Classroom API error"):
+        get_submission(
+            credentials,
+            "course-1",
+            "coursework-1",
+            "submission-1",
+        )
+
+
+def test_patch_grade_api_error(classroom_client):
+    """Verify that grade writing errors are propagated."""
+    credentials = Mock()
+
+    resource = (
+        classroom_client.courses.return_value
+        .courseWork.return_value
+        .studentSubmissions.return_value
+    )
+
+    resource.patch.return_value.execute.side_effect = RuntimeError(
+        "Grade writing failed"
+    )
+
+    with pytest.raises(RuntimeError, match="Grade writing failed"):
+        patch_grade(
+            credentials,
+            "course-1",
+            "coursework-1",
+            "submission-1",
+            85.0,
+        )
+
+
+def test_return_submission_api_error(classroom_client):
+    """Verify that submission return errors are propagated."""
+    credentials = Mock()
+
+    resource = (
+        classroom_client.courses.return_value
+        .courseWork.return_value
+        .studentSubmissions.return_value
+    )
+
+    resource.return_.return_value.execute.side_effect = RuntimeError(
+        "Submission return failed"
+    )
+
+    with pytest.raises(RuntimeError, match="Submission return failed"):
+        return_submission(
+            credentials,
+            "course-1",
+            "coursework-1",
+            "submission-1",
+        )
+
+def test_get_coursework_success(classroom_client):
+    """Retrieve coursework details from Google Classroom."""
+    credentials = Mock()
+
+    expected_coursework = {
+        "id": "coursework-1",
+        "courseId": "course-1",
+        "title": "Factorial Assignment",
+        "state": "PUBLISHED",
+        "associatedWithDeveloper": True,
+        "maxPoints": 100,
+    }
+
+    coursework_api = classroom_client.courses().courseWork()
+
+    coursework_api.get.return_value.execute.return_value = (
+        expected_coursework
+    )
+
+    result = get_coursework(
+        credentials,
+        "course-1",
+        "coursework-1",
+    )
+
+    assert result == expected_coursework
+
+    coursework_api.get.assert_called_once_with(
+        courseId="course-1",
+        id="coursework-1",
+    )
+
+    coursework_api.get.return_value.execute.assert_called_once_with()
+
+
+def test_get_coursework_api_error(classroom_client):
+    """Propagate coursework retrieval errors to the service."""
+    credentials = Mock()
+
+    coursework_api = classroom_client.courses().courseWork()
+
+    coursework_api.get.return_value.execute.side_effect = (
+        RuntimeError("Coursework retrieval failed")
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Coursework retrieval failed",
+    ):
+        get_coursework(
+            credentials,
+            "course-1",
+            "coursework-1",
+        )
+
+    coursework_api.get.assert_called_once_with(
+        courseId="course-1",
+        id="coursework-1",
+    )
+
+    coursework_api.get.return_value.execute.assert_called_once_with()

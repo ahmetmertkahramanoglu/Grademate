@@ -132,3 +132,95 @@ def get_student_profile(
         "display_name": profile["name"]["fullName"],
         "email": profile.get("emailAddress", ""),
     }
+
+
+def get_submission(
+    credentials: Credentials,
+    course_id: str,
+    coursework_id: str,
+    submission_id: str,
+) -> dict:
+    """Retrieve a student submission from Google Classroom."""
+    classroom = create_classroom_client(credentials)
+
+    return (
+        classroom.courses()
+        .courseWork()
+        .studentSubmissions()
+        .get(
+            courseId=course_id,
+            courseWorkId=coursework_id,
+            id=submission_id,
+        )
+        .execute()
+    )
+
+
+def patch_grade(
+    credentials: Credentials,
+    course_id: str,
+    coursework_id: str,
+    submission_id: str,
+    grade: float,
+) -> dict:
+    """Write the approved grade to Google Classroom."""
+    classroom = create_classroom_client(credentials)
+
+    return (
+        classroom.courses()
+        .courseWork()
+        .studentSubmissions()
+        .patch(
+            courseId=course_id,
+            courseWorkId=coursework_id,
+            id=submission_id,
+            updateMask="draftGrade,assignedGrade",
+            body={
+                "draftGrade": grade,
+                "assignedGrade": grade,
+            },
+        )
+        .execute()
+    )
+
+
+def return_submission(
+    credentials: Credentials,
+    course_id: str,
+    coursework_id: str,
+    submission_id: str,
+) -> dict:
+    """Return a graded submission to the student."""
+    classroom = create_classroom_client(credentials)
+
+    return (
+        classroom.courses()
+        .courseWork()
+        .studentSubmissions()
+        .return_(
+            courseId=course_id,
+            courseWorkId=coursework_id,
+            id=submission_id,
+            body={},
+        )
+        .execute()
+    )
+
+
+def get_coursework(
+    credentials: Credentials,
+    course_id: str,
+    coursework_id: str,
+) -> dict:
+    """Retrieve coursework details from Google Classroom."""
+    classroom = create_classroom_client(credentials)
+
+    return (
+        classroom.courses()
+        .courseWork()
+        .get(
+            courseId=course_id,
+            id=coursework_id,
+        )
+        .execute()
+    )
