@@ -22,11 +22,11 @@ JSON_SCHEMA = {
             "type": "array",
             "items": {
                 "type": "object",
-                "required": ["criterion", "score", "justification"],
+                "required": ["criterion", "justification", "score"],
                 "properties": {
                     "criterion": {"type": "string"},
-                    "score": {"type": "number"},
                     "justification": {"type": "string"},
+                    "score": {"type": "number"},
                 },
             },
         },
@@ -43,6 +43,11 @@ Rules:
 - Correctness: the automated tests often cover only one example, so passing them is not enough.
   Read the code and check it against every requirement in the DESCRIPTION, including the edge
   cases it mentions (e.g. 0, empty input, extra spaces). A failed test always costs points.
+- Work through each criterion in this order: first write the justification, then the score.
+  For correctness, the justification checks every requirement of the DESCRIPTION one by one
+  ("factorial(0) returns 1: met"). Mark a requirement as not met only if you can name the input
+  and the wrong result or the crash it causes; never take points off for a problem you only
+  suspect. Then choose the score from the bands below.
 - Code that only works for the tested input (a hard-coded answer, or a special case for the test
   value) gets at most 15% of the correctness points.
 - Returning the wrong type (e.g. the string "120" instead of the number 120) is a correctness
