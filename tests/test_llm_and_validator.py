@@ -95,6 +95,65 @@ def test_gemini_errors_become_llm_error():
         GeminiClient("", client=FakeGenai(FakeModels(text=""))).complete(PROMPT)
 
 
+class FlakyModels:
+    """Fails with the given errors first, then answers."""
+
+    def __init__(self, errors):
+        self.errors, self.calls = list(errors), 0
+
+    def generate_content(self, model, contents, config):
+        self.calls += 1
+        if self.errors:
+            raise self.errors.pop(0)
+        return type("Response", (), {"text": "{}"})()
+
+
+def make_client(models, sleeps, busy_retries=4):
+    return GeminiClient(
+        "", client=FakeGenai(models), busy_retries=busy_retries,
+        sleep=sleeps.append, clock=lambda: 0.0,
+    )
+
+
+def test_gemini_waits_and_retries_when_rate_limited_or_busy():
+    models = FlakyModels([
+        RuntimeError("429 RESOURCE_EXHAUSTED ... Please retry in 13.7s."),
+        RuntimeError("503 UNAVAILABLE. This model is currently experiencing high demand."),
+    ])
+    sleeps = []
+    assert make_client(models, sleeps).complete(PROMPT) == "{}"
+    assert models.calls == 3
+    assert 14.0 < sleeps[0] < 15.0  # the server's hint plus a second
+    assert 20.0 in sleeps  # no hint: 10 s, then 20 s ...
+
+
+def test_gemini_gives_up_after_busy_retries():
+    models = FlakyModels([RuntimeError("503 UNAVAILABLE")] * 5)
+    with pytest.raises(LLMError):
+        make_client(models, [], busy_retries=2).complete(PROMPT)
+    assert models.calls == 3
+
+
+def test_gemini_does_not_wait_for_the_daily_quota():
+    models = FlakyModels([RuntimeError("429 RESOURCE_EXHAUSTED GenerateRequestsPerDay")])
+    with pytest.raises(LLMError):
+        make_client(models, []).complete(PROMPT)
+    assert models.calls == 1
+
+
+def test_gemini_spaces_out_requests():
+    now = [100.0]
+    sleeps = []
+    client = GeminiClient(
+        "", client=FakeGenai(FakeModels(text="{}")), min_interval_s=4.5,
+        sleep=sleeps.append, clock=lambda: now[0],
+    )
+    client.complete(PROMPT)
+    now[0] += 1.0
+    client.complete(PROMPT)
+    assert sleeps == [3.5]
+
+
 def test_gemini_needs_api_key():
     with pytest.raises(LLMError):
         GeminiClient("")
