@@ -1,6 +1,7 @@
 """Background scheduler for Google Classroom submission synchronization."""
 
 import logging
+from collections.abc import Callable
 from threading import Lock
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -23,8 +24,10 @@ class SyncScheduler:
         self,
         factory: sessionmaker[Session],
         interval_minutes: int | None = None,
+        after_sync: Callable[[], object] | None = None,
     ):
         self.factory = factory
+        self.after_sync = after_sync
 
         self.interval_minutes = (
             interval_minutes
@@ -90,7 +93,7 @@ class SyncScheduler:
             self._lock.release()
 
     def _sync_all(self) -> int:
-        """Run one synchronization cycle."""
+        """Run one synchronization cycle and its optional post-sync job."""
         total_collected = 0
         failed_assignments = 0
         skipped_assignments = 0
@@ -151,6 +154,15 @@ class SyncScheduler:
             failed_assignments,
             skipped_assignments,
         )
+
+        if self.after_sync is not None:
+            try:
+                self.after_sync()
+            except Exception as exc:
+                logger.error(
+                    "Post-sync evaluation failed: %s.",
+                    type(exc).__name__,
+                )
 
         return total_collected
 

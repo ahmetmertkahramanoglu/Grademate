@@ -6,6 +6,7 @@ import logging
 import streamlit as st
 from auth_helper import get_factory
 
+from grademate.services.evaluation_queue import build_evaluator, make_evaluation_job
 from grademate.services.sync_scheduler import SyncScheduler
 
 
@@ -34,7 +35,11 @@ def get_sync_scheduler() -> SyncScheduler:
     """Create and start one shared scheduler per Streamlit process."""
     configure_scheduler_logging()
 
-    scheduler = SyncScheduler(get_factory())
+    factory = get_factory()
+    scheduler = SyncScheduler(
+        factory,
+        after_sync=make_evaluation_job(factory, build_evaluator()),
+    )
 
     scheduler.start()
 
