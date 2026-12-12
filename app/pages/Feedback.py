@@ -60,8 +60,10 @@ with session_scope(factory) as session:
             for score in proposal.scores:
                 justifications[score.criterion_id] = score.justification
 
+        # Hidden tests are not shown to students (only visible ones)
         failed_tests = [
-            t for t in s.test_results if t.outcome != TestOutcome.PASSED
+            t for t in s.test_results
+            if t.outcome != TestOutcome.PASSED and not t.test_case.hidden
         ]
 
         rows.append(
