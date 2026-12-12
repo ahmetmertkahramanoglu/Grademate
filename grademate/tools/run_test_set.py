@@ -32,8 +32,9 @@ ASSIGNMENTS = {
     "factorial": (
         "Factorial",
         "Write a function factorial(n) that returns n! as an integer, and print factorial(5).\n"
-        "Requirements: factorial(0) must return 1; a negative n must not crash the program "
-        "(return None or print a message); the result must be an int, not a string.",
+        "Requirements: factorial(0) must return 1; a negative n must not raise an exception "
+        "(raising ValueError also counts as crashing; any returned value is fine); the result "
+        "must be an int, not a string.",
         "120",
     ),
     "average": (
