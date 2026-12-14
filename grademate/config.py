@@ -2,6 +2,7 @@
 
 import os
 from dataclasses import dataclass
+from urllib.parse import urlsplit, urlunsplit
 
 from dotenv import load_dotenv
 
@@ -15,6 +16,14 @@ class Settings:
     sync_interval_minutes: int
     google_redirect_uri: str = "http://localhost:8502/callback"
     llm_model: str = "gemini-3.5-flash-lite"
+
+    @property
+    def google_login_url(self) -> str:
+        """Return the login endpoint on the OAuth callback origin."""
+        redirect = urlsplit(self.google_redirect_uri)
+        return urlunsplit(
+            (redirect.scheme, redirect.netloc, "/login", "", "")
+        )
 
 
 def load_settings() -> Settings:

@@ -2,6 +2,7 @@ import streamlit as st
 from auth_helper import get_current_user, get_factory, logout
 from scheduler_helper import get_sync_scheduler
 
+from grademate.config import load_settings
 from grademate.db import session_scope
 from grademate.models.domain import Role
 from grademate.services.course_service import (
@@ -34,7 +35,7 @@ if user is None:
 
     st.link_button(
         "Sign in with Google",
-        "http://localhost:8502/login",
+        load_settings().google_login_url,
         type="primary",
     )
 
