@@ -1,5 +1,6 @@
 """Tests for collecting Google Classroom submissions."""
 
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import pytest
@@ -385,7 +386,19 @@ def test_collect_resubmission(
     assert len(session.scalars(select(Submission)).all()) == 2
     assert len(list(tmp_path.glob("*.py"))) == 2
 
+    assert len(first.files) == 1
+    assert len(second.files) == 1
+
+    first_path = Path(first.files[0].local_path)
+    second_path = Path(second.files[0].local_path)
+
+    assert first_path != second_path
+    assert first_path.read_bytes() == b"print(120)"
+    assert second_path.read_bytes() == b"print(720)"
+
     assert collector.collect(assignment.id, instructor.id) == []
+
+    assert google_mocks["download"].call_count == 2
 
 
 def test_collect_older_submission_is_ignored(

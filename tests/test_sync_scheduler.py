@@ -10,6 +10,12 @@ from grademate.services.sync_scheduler import SyncScheduler
 
 MODULE = "grademate.services.sync_scheduler"
 
+@pytest.fixture(autouse=True)
+def mock_scheduler_settings():
+    """Keep scheduler tests independent of local environment settings."""
+    with patch(f"{MODULE}.load_settings") as settings:
+        settings.return_value.sync_interval_minutes = 10
+        yield settings
 
 @pytest.fixture
 def factory():
