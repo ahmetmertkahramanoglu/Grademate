@@ -34,7 +34,7 @@ locust -f tests/performance/locustfile.py --headless --csv results/perf --csv-fu
 
 Success criteria (average < 500 ms, 95th percentile < 1000 ms, 0% errors at every step): **met**.
 
-The response time vs. users chart is in the D4 report (Team5_D4_TPI.pdf, section 5.2).
+![Response time and throughput vs. users](performance_chart.png)
 
 The test measures GradeMate's own servers on the same machine, so network time is not included.
 To measure through the Cloudflare tunnel, set `GRADEMATE_APP_URL` and `GRADEMATE_AUTH_URL` to
