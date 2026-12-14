@@ -2355,3 +2355,99 @@ def test_return_grade_verification_failure(
         ).all()
 
         assert returned_audits == []
+
+
+def test_retry_after_lost_grade_patch_response(
+    factory,
+    approved_data,
+    mock_classroom,
+):
+    """Avoid writing the grade twice when a successful patch response is lost."""
+    remote = mock_classroom["remote_submission"]
+
+    graded_submission = {
+        **remote,
+        "draftGrade": 90,
+        "assignedGrade": 90,
+    }
+
+    returned_submission = {
+        **graded_submission,
+        "state": "RETURNED",
+    }
+
+    mock_classroom["get_submission"].side_effect = [
+        remote,
+        graded_submission,
+        graded_submission,
+        returned_submission,
+    ]
+
+    mock_classroom["patch_grade"].side_effect = TimeoutError(
+        "Grade patch response was lost"
+    )
+
+    with pytest.raises(GradeReturnError) as error:
+        with session_scope(factory) as session:
+            GradeService(session).return_grade(
+                submission_id=approved_data["submission_id"],
+                user_id=approved_data["instructor_id"],
+            )
+
+    assert error.value.retryable is True
+
+    mock_classroom["patch_grade"].assert_called_once()
+    mock_classroom["return_submission"].assert_not_called()
+
+    with session_scope(factory) as session:
+        submission = session.get(
+            Submission,
+            approved_data["submission_id"],
+        )
+
+        assert submission.status is SubmissionStatus.APPROVED
+        assert submission.approval.id == approved_data["approval_id"]
+        assert submission.approval.final_total == 90
+        assert submission.approval.returned_at is None
+
+        returned_audits = session.scalars(
+            select(AuditEntry).where(
+                AuditEntry.submission_id == submission.id,
+                AuditEntry.action == "returned",
+            )
+        ).all()
+
+        assert returned_audits == []
+
+    with session_scope(factory) as session:
+        approval = GradeService(session).return_grade(
+            submission_id=approved_data["submission_id"],
+            user_id=approved_data["instructor_id"],
+        )
+
+        assert approval.id == approved_data["approval_id"]
+        assert approval.final_total == 90
+        assert approval.returned_at is not None
+
+    mock_classroom["patch_grade"].assert_called_once()
+    mock_classroom["return_submission"].assert_called_once()
+
+    with session_scope(factory) as session:
+        submission = session.get(
+            Submission,
+            approved_data["submission_id"],
+        )
+
+        assert submission.status is SubmissionStatus.RETURNED
+        assert submission.approval.id == approved_data["approval_id"]
+        assert submission.approval.final_total == 90
+        assert submission.approval.returned_at is not None
+
+        returned_audits = session.scalars(
+            select(AuditEntry).where(
+                AuditEntry.submission_id == submission.id,
+                AuditEntry.action == "returned",
+            )
+        ).all()
+
+        assert len(returned_audits) == 1
