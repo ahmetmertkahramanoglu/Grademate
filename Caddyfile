@@ -1,0 +1,20 @@
+{
+	log default {
+		level ERROR
+		exclude http.log.error
+	}
+}
+
+http://:8080 {
+	bind 127.0.0.1
+
+	@oauth path /login /callback
+
+	handle @oauth {
+		reverse_proxy 127.0.0.1:8502
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8501
+	}
+}
