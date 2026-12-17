@@ -133,6 +133,40 @@ class LLMError(Exception):
     """The LLM could not be reached or returned nothing."""
 
 
+class LLMUnavailable(LLMError):
+    """The LLM service is temporarily unreachable (network down, overloaded, quota used up).
+
+    The submission is not at fault: it should be evaluated again later, not sent to
+    manual review.
+    """
+
+
+_TEMPORARY = re.compile(
+    r"\b(429|500|502|503|504)\b|RESOURCE_EXHAUSTED|UNAVAILABLE|DEADLINE_EXCEEDED|INTERNAL"
+)
+
+
+def is_temporary_error(error: BaseException) -> bool:
+    """True for network failures and busy or rate-limited answers from the service."""
+    seen = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, (ConnectionError, TimeoutError, OSError)):
+            return True
+        try:
+            import httpx
+
+            if isinstance(current, httpx.TransportError):  # connect, read, timeout ...
+                return True
+        except ImportError:  # pragma: no cover - httpx comes with google-genai
+            pass
+        if _TEMPORARY.search(str(current)):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
 class LLMClient(Protocol):
     def complete(self, prompt: Prompt) -> str: ...
 
@@ -199,6 +233,8 @@ class GeminiClient:
             except Exception as exc:  # network, quota, bad key ...
                 wait = busy_wait_seconds(exc, attempt)
                 if wait is None or attempt == self.busy_retries:
+                    if is_temporary_error(exc):
+                        raise LLMUnavailable(f"Gemini is unreachable: {exc}") from exc
                     raise LLMError(f"Gemini request failed: {exc}") from exc
                 self._sleep(wait)
 

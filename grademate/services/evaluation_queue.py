@@ -8,7 +8,10 @@ pipeline on them one at a time, each in its own database session:
 - a submission is found by its status, not by "what the last sync returned", so
   anything left over after a crash or restart is picked up on the next run;
 - a submission that keeps failing (e.g. Docker is not running) is retried on the
-  next runs and sent to manual review after MAX_FAILURES failures.
+  next runs and sent to manual review after MAX_FAILURES failures;
+- if the AI service cannot be reached (network down, overloaded, quota used up), the
+  run stops and every remaining submission waits for the next run. Such outages are
+  not counted as failures, so they never send a submission to manual review.
 """
 
 import logging
@@ -25,6 +28,7 @@ from grademate.models.domain import (
     Submission,
     SubmissionStatus,
 )
+from grademate.services.llm import LLMUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +47,7 @@ class QueueReport:
     evaluated: int = 0
     failed: int = 0
     sent_to_manual_review: int = 0
+    postponed: int = 0  # left for the next run because the AI service was unreachable
 
 
 def pending_submission_ids(session: Session, limit: int | None = None) -> list[int]:
@@ -110,7 +115,7 @@ def evaluate_pending(
     if ids:
         logger.info("Evaluating %s pending submissions.", len(ids))
 
-    for submission_id in ids:
+    for position, submission_id in enumerate(ids):
         try:
             with session_scope(factory) as session:
                 submission = session.get(Submission, submission_id)
@@ -119,6 +124,14 @@ def evaluate_pending(
                     continue
                 evaluator.evaluate(session, submission)
             report.evaluated += 1
+        except LLMUnavailable as error:  # rolled back: still EVALUATING, no proposal
+            report.postponed = len(ids) - position
+            logger.warning(
+                "AI service unreachable (%s); %s submissions left for the next run.",
+                type(error).__name__,
+                report.postponed,
+            )
+            break
         except Exception as error:  # the session above was rolled back
             report.failed += 1
             logger.error(
@@ -134,10 +147,12 @@ def evaluate_pending(
 
     if ids:
         logger.info(
-            "Evaluation finished: %s evaluated, %s failed, %s sent to manual review.",
+            "Evaluation finished: %s evaluated, %s failed, %s sent to manual review, "
+            "%s postponed.",
             report.evaluated,
             report.failed,
             report.sent_to_manual_review,
+            report.postponed,
         )
     return report
 
