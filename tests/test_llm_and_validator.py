@@ -3,7 +3,15 @@ import json
 import pytest
 
 from grademate.models.domain import Assignment, RubricCriterion, TestOutcome
-from grademate.services.llm import GeminiClient, LLMError, Prompt, PromptBuilder, TestSummary
+from grademate.services.llm import (
+    GeminiClient,
+    LLMError,
+    LLMUnavailable,
+    Prompt,
+    PromptBuilder,
+    TestSummary,
+    is_temporary_error,
+)
 from grademate.services.validator import ProposalValidator
 
 
@@ -139,6 +147,56 @@ def test_gemini_does_not_wait_for_the_daily_quota():
     with pytest.raises(LLMError):
         make_client(models, []).complete(PROMPT)
     assert models.calls == 1
+
+
+def test_network_failure_means_try_later_without_waiting():
+    import httpx
+
+    models = FlakyModels([httpx.ConnectError("[Errno -3] Temporary failure in name resolution")])
+    sleeps = []
+    with pytest.raises(LLMUnavailable):
+        make_client(models, sleeps).complete(PROMPT)
+    assert models.calls == 1 and sleeps == []
+
+
+def test_busy_or_quota_after_retries_means_try_later():
+    with pytest.raises(LLMUnavailable):
+        make_client(FlakyModels([RuntimeError("503 UNAVAILABLE")] * 5), [], 2).complete(PROMPT)
+    with pytest.raises(LLMUnavailable):
+        make_client(
+            FlakyModels([RuntimeError("429 RESOURCE_EXHAUSTED GenerateRequestsPerDay")]), []
+        ).complete(PROMPT)
+
+
+def test_bad_request_is_not_temporary():
+    models = FlakyModels([RuntimeError("400 INVALID_ARGUMENT API key not valid")])
+    with pytest.raises(LLMError) as info:
+        make_client(models, []).complete(PROMPT)
+    assert not isinstance(info.value, LLMUnavailable)
+
+
+@pytest.mark.parametrize(
+    "error, temporary",
+    [
+        (ConnectionResetError("reset by peer"), True),
+        (TimeoutError("timed out"), True),
+        (RuntimeError("504 DEADLINE_EXCEEDED"), True),
+        (RuntimeError("prompt has 1500 tokens"), False),
+        (ValueError("not json"), False),
+    ],
+)
+def test_is_temporary_error(error, temporary):
+    assert is_temporary_error(error) is temporary
+
+
+def test_is_temporary_error_follows_the_cause():
+    try:
+        try:
+            raise ConnectionRefusedError("refused")
+        except ConnectionRefusedError as inner:
+            raise RuntimeError("request failed") from inner
+    except RuntimeError as outer:
+        assert is_temporary_error(outer)
 
 
 def test_gemini_spaces_out_requests():

@@ -27,6 +27,7 @@ from grademate.services.evaluation_queue import (
     make_evaluation_job,
     pending_submission_ids,
 )
+from grademate.services.llm import LLMUnavailable
 from grademate.services.sandbox import SandboxResult
 
 
@@ -195,6 +196,63 @@ def test_repeated_failures_go_to_manual_review(factory, tmp_path):
 
     # Not retried any more
     assert evaluate_pending(factory, evaluator).failed == 0
+
+
+class OutageLLM(FakeLLM):
+    """Answers like FakeLLM, but is unreachable while `down` is True."""
+
+    def __init__(self, up_for=0):
+        super().__init__()
+        self.up_for, self.down, self.attempts = up_for, True, 0
+
+    def complete(self, prompt):
+        self.attempts += 1
+        if self.down and self.attempts > self.up_for:
+            raise LLMUnavailable("Gemini is unreachable: [Errno -3] name resolution")
+        return super().complete(prompt)
+
+
+def outage_service(llm):
+    return EvaluationService(
+        llm=llm, runner=FakeRunner(), retry=RetryPolicy(3, 0), sleep=lambda s: None
+    )
+
+
+def test_connection_lost_mid_run_postpones_the_rest(factory, tmp_path):
+    ids = add_submissions(factory, tmp_path, 4)
+    llm = OutageLLM(up_for=1)  # the connection drops after the first answer
+
+    report = evaluate_pending(factory, outage_service(llm))
+
+    assert report.evaluated == 1 and report.failed == 0
+    assert report.postponed == 3 and report.sent_to_manual_review == 0
+    assert llm.attempts == 2  # stopped at the first failure, did not try the others
+    result = statuses(factory)
+    assert result[ids[0]] is SubmissionStatus.READY_FOR_REVIEW
+    assert all(result[i] is SubmissionStatus.EVALUATING for i in ids[1:])
+    with session_scope(factory) as s:
+        assert pending_submission_ids(s) == ids[1:]
+        assert s.scalars(select(AuditEntry).where(AuditEntry.action == "evaluation_failed")
+                         ).all() == []
+
+    llm.down = False  # connection is back: the next run evaluates the rest
+    report = evaluate_pending(factory, outage_service(llm))
+    assert report.evaluated == 3 and report.postponed == 0
+    assert set(statuses(factory).values()) == {SubmissionStatus.READY_FOR_REVIEW}
+
+
+def test_long_outage_never_sends_to_manual_review(factory, tmp_path):
+    [sub_id] = add_submissions(factory, tmp_path, 1)
+    llm = OutageLLM()
+
+    for _ in range(MAX_FAILURES + 2):
+        report = evaluate_pending(factory, outage_service(llm))
+        assert report.postponed == 1 and report.failed == 0
+
+    assert statuses(factory)[sub_id] is SubmissionStatus.EVALUATING
+    llm.down = False
+    assert evaluate_pending(factory, outage_service(llm)).evaluated == 1
+    assert statuses(factory)[sub_id] is SubmissionStatus.READY_FOR_REVIEW
 
 
 def make_settings(key):

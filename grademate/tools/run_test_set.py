@@ -19,7 +19,7 @@ from pathlib import Path
 from grademate.config import load_settings
 from grademate.models.domain import Assignment, RubricCriterion, TestCase
 from grademate.services.evaluation import EvaluationService
-from grademate.services.llm import GeminiClient
+from grademate.services.llm import GeminiClient, LLMUnavailable
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "tests" / "data"
 
@@ -178,7 +178,12 @@ def main() -> None:
     print(f"{'file':40} {'status':22} {'AI':>5} {'hand':>5}")
     for row in load_rows(args.only):
         code = (DATA_DIR / row["file"]).read_text(encoding="utf-8")
-        outcome = service.evaluate_code(code, assignments[row["assignment"]])
+        try:
+            outcome = service.evaluate_code(code, assignments[row["assignment"]])
+        except LLMUnavailable as exc:
+            raise SystemExit(
+                f"Stopped at {row['file']}: {exc}. Run the test set again later."
+            ) from exc
         result = Result(
             assignment=row["assignment"],
             file=row["file"],

@@ -18,7 +18,7 @@ from grademate.models.domain import (
     User,
 )
 from grademate.services.evaluation import EvaluationService, RetryPolicy
-from grademate.services.llm import LLMError
+from grademate.services.llm import LLMError, LLMUnavailable
 from grademate.services.sandbox import SandboxResult
 
 
@@ -109,6 +109,13 @@ def test_retries_then_succeeds():
     assert outcome.status is SubmissionStatus.READY_FOR_REVIEW
     assert outcome.attempts == 3
     assert sleeps == [2.0, 2.0]
+
+
+def test_unreachable_ai_is_raised_not_sent_to_manual_review():
+    service, sleeps = make_service(FakeLLM(LLMUnavailable("network down"), good_answer()))
+    with pytest.raises(LLMUnavailable):
+        service.evaluate_code(CODE, make_assignment())
+    assert sleeps == []  # no point retrying at once; the queue tries again next run
 
 
 def test_three_invalid_answers_go_to_manual_review():

@@ -4,6 +4,7 @@ empty / non-Python file -> manual review
 otherwise: anonymize -> scan for grader instructions -> run tests in Docker
            -> ask the AI (up to 3 attempts) -> validate
 valid and no grader instructions -> READY_FOR_REVIEW, else NEEDS_MANUAL_REVIEW (with reason)
+AI service unreachable (LLMUnavailable) -> raised, so the caller can try again later
 """
 
 import time
@@ -25,7 +26,7 @@ from grademate.models.domain import (
 )
 from grademate.services.anonymizer import Anonymizer, roster_for
 from grademate.services.injection import InjectionDetector
-from grademate.services.llm import LLMClient, LLMError, PromptBuilder, TestSummary
+from grademate.services.llm import LLMClient, LLMError, LLMUnavailable, PromptBuilder, TestSummary
 from grademate.services.sandbox import SandboxResult, SandboxRunner
 from grademate.services.validator import ProposalDraft, ProposalValidator
 
@@ -110,6 +111,9 @@ class EvaluationService:
                     draft = candidate
                     break
                 last_errors = check.errors
+            except LLMUnavailable:
+                # Not the submission's fault: leave it for a later run (evaluation_queue)
+                raise
             except (LLMError, ValueError) as exc:
                 last_errors = [str(exc)]
             if attempt < self.retry.max_attempts:
