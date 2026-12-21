@@ -16,7 +16,7 @@ venv/
 # Local data
 *.db
 *.sqlite3
-data/
+/data/
 
 # OS / editor
 .DS_Store
