@@ -38,6 +38,21 @@ Caddyfile            reverse proxy configuration for public HTTPS access
 3. Copy `.env.example` to `.env` and fill in the values. Never commit `.env`.
 4. Check that everything works: `ruff check .` and `pytest`.
 
+### Configuration (`.env`)
+
+| Setting | What it is | Example |
+|---|---|---|
+| `GOOGLE_CLIENT_SECRET_FILE` | OAuth client file from Google Cloud, kept outside git | `client_secret.json` |
+| `PUBLIC_BASE_URL` | Address students and the instructor open (no trailing slash); also used in the "Your feedback" link | `http://localhost:8501` |
+| `GOOGLE_REDIRECT_URI` | OAuth callback; must match a redirect URI registered in Google Cloud | `http://localhost:8502/callback` |
+| `DATABASE_URL` | SQLite database file | `sqlite:///data/grademate.db` |
+| `LLM_API_KEY` | Gemini API key from Google AI Studio; without it, submissions are collected but not evaluated | |
+| `LLM_MODEL` | Gemini model | `gemini-3.5-flash-lite` |
+| `SYNC_INTERVAL_MINUTES` | How often new submissions are collected and evaluated | `3` |
+
+Docker Desktop must be running for evaluation: student code runs in a container with
+no network, 10 seconds and 256 MB per test.
+
 ## Running GradeMate with Google OAuth
 
 ### Google OAuth configuration
@@ -438,3 +453,8 @@ Then delete the tunnel and its public hostname in the Cloudflare dashboard.
 ## Documents
 - `Team5_D1_SDP.pdf` – Software Development Plan
 - `Team5_D2_SRS.pdf` – Software Requirements Specification
+- `Team5_D3_SDD.pdf` – Software Design Document
+- `Team5_D4_TPI.pdf` – Test Plan and Implementation
+- `docs/accuracy.md` – AI grading accuracy on 30 hand-graded files
+- `docs/performance.md` – load test with 50 users (`tests/performance/locustfile.py`)
+- `docs/decisions/` – decision records
