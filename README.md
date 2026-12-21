@@ -333,11 +333,98 @@ for local development.
 - Never commit `.env`, `client_secret.json`, `tokens/`, or local databases.
 - Share the temporary public URL only with intended demo participants.
 - Keep the host computer awake and connected to a stable network.
-- Quick Tunnels do not provide a guaranteed uptime or permanent URL.
+- Quick Tunnels do not provide a guaranteed uptime or permanent URL. For a
+  permanent address, see "Fixed public address (Cloudflare Named Tunnel)" below.
 - Stop the tunnel when the demo is finished.
 - This configuration is intended for development and course demonstrations,
   not production deployment.
 
+
+## Fixed public address (Cloudflare Named Tunnel)
+
+A Quick Tunnel gets a new `trycloudflare.com` address every time it starts, so the
+Google redirect URI, `.env` and the "Your feedback" links in published assignments
+must be updated after each restart. A Named Tunnel keeps the same address, for
+example `https://grademate.example.com`, so these settings are made only once.
+
+The application still runs on the host computer: when it is off, the address shows
+a Cloudflare error page and comes back by itself when the computer is on again.
+Submissions are not lost; they wait in Classroom until the next synchronization.
+
+### Prerequisites
+
+- A Cloudflare account (the free plan is enough).
+- A domain added to that account, with its nameservers pointing to Cloudflare.
+  The domain can be bought from Cloudflare Registrar or from another registrar.
+- Caddy installed as in Step 1 above. cloudflared is installed by Step B below.
+
+### Step A — Create the tunnel
+
+1. In the Cloudflare dashboard, open the **Tunnels** page (under Networks /
+   Networking, depending on the dashboard version).
+2. Create a tunnel of type **Cloudflared** and name it `grademate`.
+
+### Step B — Install the connector on the host computer
+
+The dashboard shows an install command that contains a token. On Windows, open
+PowerShell **as Administrator** and run it:
+
+```powershell
+cloudflared service install <TOKEN-FROM-THE-DASHBOARD>
+```
+
+This installs cloudflared as a Windows service: it starts with the computer and
+reconnects by itself. The dashboard shows the tunnel as **Healthy** when it is
+connected.
+
+The token gives access to the tunnel. Never commit it, paste it into an issue or
+share it in chat.
+
+### Step C — Publish the application
+
+In the tunnel's settings, add a public hostname (published application route):
+
+| Field | Value |
+|---|---|
+| Subdomain | `grademate` |
+| Domain | your domain, e.g. `example.com` |
+| Service | `HTTP` · `127.0.0.1:8080` (Caddy) |
+
+### Step D — Configure Google OAuth and `.env` (once)
+
+Add this authorized redirect URI to the OAuth Web Client in Google Cloud Console:
+
+```text
+https://grademate.example.com/callback
+```
+
+Set these values in `.env`:
+
+```dotenv
+PUBLIC_BASE_URL=https://grademate.example.com
+GOOGLE_REDIRECT_URI=https://grademate.example.com/callback
+```
+
+### Step E — Start GradeMate
+
+Start Docker Desktop, then Caddy (Step 2 above) and the OAuth server (Step 6,
+Terminal 3). No cloudflared terminal is needed: the service is already running.
+Start Streamlit with the fixed hostname:
+
+```powershell
+python -m streamlit run app/Home.py --server.address 127.0.0.1 --server.port 8501 --browser.serverAddress grademate.example.com --browser.serverPort 443 --server.headless true
+```
+
+Open the address in a browser once: the synchronization scheduler starts when the
+home page runs. Verify public access as in Step 7 above, using the fixed address.
+
+### Removing the tunnel
+
+```powershell
+cloudflared service uninstall
+```
+
+Then delete the tunnel and its public hostname in the Cloudflare dashboard.
 
 ## Workflow
 - `main` is protected: it always contains a working version; no direct pushes.
