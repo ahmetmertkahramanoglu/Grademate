@@ -236,7 +236,8 @@ argument.
 Keep all four terminals and Docker Desktop running throughout the demo.
 
 The submission synchronization scheduler starts automatically when the
-GradeMate home page is executed. Its default interval is 10 minutes.
+GradeMate home page is executed. Its default interval is 3 minutes
+(`SYNC_INTERVAL_MINUTES` in `.env`).
 
 ### Step 7 — Verify public access
 
