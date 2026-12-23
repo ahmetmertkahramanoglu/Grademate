@@ -3,7 +3,7 @@
 from datetime import datetime, time
 
 import streamlit as st
-from auth_helper import get_factory, require_role
+from auth_helper import get_factory, require_role, show_class_role
 from googleapiclient.errors import HttpError
 
 from grademate.db import session_scope
@@ -80,6 +80,7 @@ course_id = st.selectbox(
     options=list(course_options),
     format_func=lambda course_id: course_options[course_id],
 )
+show_class_role(user, course_options[course_id], Role.INSTRUCTOR)
 
 # --- Step 12: Assignment list ---
 st.subheader("Assignments")

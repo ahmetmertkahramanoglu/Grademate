@@ -48,6 +48,8 @@ with st.sidebar:
     st.subheader("Account")
     st.write(user["display_name"])
     st.caption(user["email"])
+    # Filled in below, once the courses of an instructor are loaded
+    class_picker = st.empty()
     role_label = st.empty()
     role_label.write(f"Role: {user['role'].value.title()}")
 
@@ -107,7 +109,6 @@ if user["role"] is Role.INSTRUCTOR:
     student_courses = st.session_state.get("student_courses", [])
 
     if student_courses:
-        role_label.write("Role: Instructor and Student")
         st.subheader("Courses you are a student in")
 
         for course in student_courses:
@@ -115,6 +116,31 @@ if user["role"] is Role.INSTRUCTOR:
             st.write(f"- {course['name']}{section}")
 
         st.page_link("pages/Feedback.py", label="See your feedback", icon="💬")
+
+    # The role belongs to a class, so show the one for the class picked in the sidebar
+    classes = {}
+    for class_role, class_list in (
+        (Role.INSTRUCTOR, st.session_state.get("classroom_courses", [])),
+        (Role.STUDENT, student_courses),
+    ):
+        for course in class_list:
+            section = f" ({course['section']})" if course["section"] else ""
+            classes[course["classroom_course_id"]] = (f"{course['name']}{section}", class_role)
+
+    if classes:
+        # Streamlit forgets a widget's value on other pages, so keep our own copy
+        remembered = st.session_state.get("selected_class")
+        if "home_class" not in st.session_state and remembered in classes:
+            st.session_state["home_class"] = remembered
+
+        selected_class = class_picker.selectbox(
+            "Class",
+            options=list(classes),
+            format_func=lambda cid: classes[cid][0],
+            key="home_class",
+        )
+        st.session_state["selected_class"] = selected_class
+        role_label.write(f"Role: {classes[selected_class][1].value.title()}")
 
     st.divider()
 

@@ -1,12 +1,13 @@
 """Student feedback page: students see only their own returned grades."""
 
 import streamlit as st
-from auth_helper import get_factory, require_login
+from auth_helper import get_factory, require_login, show_class_role
 
 from grademate.db import session_scope
 from grademate.models.domain import (
     Assignment,
     AuditEntry,
+    Role,
     Submission,
     SubmissionStatus,
     TestOutcome,
@@ -106,6 +107,7 @@ selected_id = st.selectbox(
 )
 
 selected = next(r for r in rows if r["submission_id"] == selected_id)
+show_class_role(user, selected["course_name"], Role.STUDENT)
 
 st.subheader(f"{selected['assignment_title']} - {selected['course_name']}")
 st.write(f"**Total: {selected['total']}**")
