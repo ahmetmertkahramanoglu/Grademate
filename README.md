@@ -48,7 +48,7 @@ Caddyfile            reverse proxy configuration for public HTTPS access
 | `DATABASE_URL` | SQLite database file | `sqlite:///data/grademate.db` |
 | `LLM_API_KEY` | Gemini API key from Google AI Studio; without it, submissions are collected but not evaluated | |
 | `LLM_MODEL` | Gemini model | `gemini-3.5-flash-lite` |
-| `SYNC_INTERVAL_MINUTES` | How often new submissions are collected and evaluated | `3` |
+| `SYNC_INTERVAL_MINUTES` | How often new submissions are collected and evaluated | `1` |
 
 Docker Desktop must be running for evaluation: student code runs in a container with
 no network, 10 seconds and 256 MB per test.
@@ -251,7 +251,7 @@ argument.
 Keep all four terminals and Docker Desktop running throughout the demo.
 
 The submission synchronization scheduler starts automatically when the
-GradeMate home page is executed. Its default interval is 3 minutes
+GradeMate home page is executed. Its default interval is 1 minute
 (`SYNC_INTERVAL_MINUTES` in `.env`).
 
 ### Step 7 — Verify public access

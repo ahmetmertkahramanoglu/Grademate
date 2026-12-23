@@ -11,6 +11,7 @@ from grademate.gateways.classroom import (
     get_student_profile,
     get_submission,
     list_instructor_courses,
+    list_student_courses,
     list_turned_in_submissions,
     patch_grade,
     return_submission,
@@ -68,6 +69,27 @@ def test_list_instructor_courses(classroom_client):
 
     classroom_client.courses.return_value.list.assert_called_once_with(
         teacherId="me",
+        courseStates=["ACTIVE"],
+        pageSize=100,
+        pageToken=None,
+    )
+
+
+def test_list_student_courses(classroom_client):
+    list_method = classroom_client.courses.return_value.list
+    list_method.return_value.execute.return_value = {
+        "courses": [{"id": "course-9", "name": "GradeMate Test Course"}]
+    }
+
+    assert list_student_courses(Mock()) == [
+        {
+            "classroom_course_id": "course-9",
+            "name": "GradeMate Test Course",
+            "section": "",
+        }
+    ]
+    list_method.assert_called_once_with(
+        studentId="me",
         courseStates=["ACTIVE"],
         pageSize=100,
         pageToken=None,
