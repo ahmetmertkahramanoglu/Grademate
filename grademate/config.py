@@ -33,7 +33,7 @@ def load_settings() -> Settings:
         public_base_url=os.getenv("PUBLIC_BASE_URL", "http://localhost:8501").rstrip("/"),
         database_url=os.getenv("DATABASE_URL", "sqlite:///data/grademate.db"),
         llm_api_key=os.getenv("LLM_API_KEY", ""),
-        sync_interval_minutes=int(os.getenv("SYNC_INTERVAL_MINUTES", "3")),
+        sync_interval_minutes=int(os.getenv("SYNC_INTERVAL_MINUTES", "1")),
         google_redirect_uri=os.getenv(
             "GOOGLE_REDIRECT_URI",
             "http://localhost:8502/callback",
