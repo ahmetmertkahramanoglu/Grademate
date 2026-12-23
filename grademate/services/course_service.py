@@ -1,10 +1,13 @@
 """Service for synchronizing Google Classroom courses."""
 
+from collections.abc import Callable
+
 from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from grademate.gateways.classroom import list_instructor_courses
+from grademate.gateways.classroom import list_instructor_courses, list_student_courses
 from grademate.models.domain import Course, Role, User
 from grademate.services.token_storage import (
     load_credentials,
@@ -13,6 +16,19 @@ from grademate.services.token_storage import (
 
 
 def fetch_instructor_courses(user_id: int) -> list[dict]:
+    """Fetch the active courses the user teaches."""
+    return _fetch_courses(user_id, list_instructor_courses)
+
+
+def fetch_student_courses(user_id: int) -> list[dict]:
+    """Fetch the active courses the user is a student in."""
+    return _fetch_courses(user_id, list_student_courses)
+
+
+def _fetch_courses(
+    user_id: int,
+    list_courses: Callable[[Credentials], list[dict]],
+) -> list[dict]:
     """Fetch active Classroom courses using stored credentials."""
     credentials = load_credentials(user_id)
 
@@ -26,7 +42,7 @@ def fetch_instructor_courses(user_id: int) -> list[dict]:
         credentials.refresh(Request())
         save_credentials(user_id, credentials)
 
-    courses = list_instructor_courses(credentials)
+    courses = list_courses(credentials)
 
     save_credentials(user_id, credentials)
 
