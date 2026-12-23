@@ -110,6 +110,15 @@ def require_role(role: Role) -> dict:
     return user
 
 
+def show_class_role(user: dict, class_name: str, role: Role) -> None:
+    """Show in the sidebar which role the user has in the selected class."""
+    with st.sidebar:
+        st.subheader("Account")
+        st.write(user["display_name"])
+        st.caption(f"Class: {class_name}")
+        st.write(f"Role: {role.value.title()}")
+
+
 def logout() -> None:
     """Clear the current Streamlit session."""
     st.session_state.clear()
