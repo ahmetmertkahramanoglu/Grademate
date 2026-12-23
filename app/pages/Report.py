@@ -1,4 +1,4 @@
-"""Class report page: per-assignment averages, top errors, CSV export."""
+"""Class report page: per-assignment averages, top errors, Excel and CSV export."""
 
 import csv
 import io
@@ -17,11 +17,12 @@ from grademate.models.domain import (
     SubmissionStatus,
     User,
 )
+from grademate.services.report_export import build_report_xlsx
 
 user = require_role(Role.INSTRUCTOR)
 
 st.title("Report")
-st.write("Class report per assignment: averages, top errors, CSV export.")
+st.write("Class report per assignment: averages, top errors, Excel and CSV export.")
 
 factory = get_factory()
 
@@ -176,16 +177,25 @@ else:
         ]
         st.caption(f"Students with this error: {', '.join(students)}")
 
-# --- CSV export ---
-st.subheader("CSV export")
+# --- Excel + CSV export ---
+st.subheader("Export")
 
-st.write(
-    "CSV has one row per student: student, criterion scores, total, status."
+st.write("One row per student: criterion scores, total and status.")
+
+st.download_button(
+    "Download Excel",
+    data=build_report_xlsx(
+        [(str(c.id), c.name, c.max_points) for c in criteria], rows
+    ),
+    file_name=f"report_assignment_{assignment_id}.xlsx",
+    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    type="primary",
+    key="report_xlsx_button",
 )
 
 buffer = io.StringIO()
 buffer.write("\ufeff")
-writer = csv.writer(buffer, delimiter=";")
+writer = csv.writer(buffer)
 header = (
     ["student"]
     + [c.name for c in criteria]
