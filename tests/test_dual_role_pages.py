@@ -137,12 +137,36 @@ def open_home(user_id, student_courses):
         return open_page("Home.py", user_id)
 
 
-def test_home_shows_both_roles(ids):
-    page = open_home(ids["zeynep"], STUDIES)
+def test_home_shows_the_role_of_the_selected_class(ids):
+    with (
+        patch("scheduler_helper.get_sync_scheduler"),
+        patch("grademate.services.course_service.fetch_instructor_courses", return_value=TEACHES),
+        patch("grademate.services.course_service.fetch_student_courses", return_value=STUDIES),
+    ):
+        page = open_page("Home.py", ids["zeynep"])
+        assert not page.exception
+        assert "Role: Instructor" in text_of(page)
+        assert "Role: Student" not in text_of(page)
+
+        page.sidebar.selectbox(key="home_class").select("c-1").run()
 
     assert not page.exception
-    assert "Role: Instructor and Student" in text_of(page)
-    assert "GradeMate Test Course (Team 5)" in text_of(page)
+    assert "Role: Student" in text_of(page)
+    assert "Role: Instructor" not in text_of(page)
+
+
+def test_feedback_shows_the_student_role(ids):
+    page = open_page("pages/Feedback.py", ids["zeynep"])
+
+    assert "Role: Student" in text_of(page)
+
+
+@pytest.mark.parametrize("name", ["Assignments", "Review", "Report"])
+def test_instructor_pages_show_the_instructor_role(ids, name):
+    page = open_page(f"pages/{name}.py", ids["sude"])
+
+    assert not page.exception
+    assert "Role: Instructor" in text_of(page)
 
 
 def test_home_of_a_plain_instructor_is_unchanged(ids):
