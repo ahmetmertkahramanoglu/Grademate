@@ -7,6 +7,7 @@ from grademate.db import session_scope
 from grademate.models.domain import Role
 from grademate.services.course_service import (
     fetch_instructor_courses,
+    fetch_student_courses,
     sync_instructor_courses,
 )
 
@@ -47,7 +48,8 @@ with st.sidebar:
     st.subheader("Account")
     st.write(user["display_name"])
     st.caption(user["email"])
-    st.write(f"Role: {user['role'].value.title()}")
+    role_label = st.empty()
+    role_label.write(f"Role: {user['role'].value.title()}")
 
     if st.button("Sign out"):
         logout()
@@ -92,7 +94,27 @@ if user["role"] is Role.INSTRUCTOR:
 
     if st.button("Refresh courses"):
         st.session_state.pop("classroom_courses", None)
+        st.session_state.pop("student_courses", None)
         st.rerun()
+
+    # An instructor can also be a student in someone else's course
+    if "student_courses" not in st.session_state:
+        try:
+            st.session_state["student_courses"] = fetch_student_courses(user["id"])
+        except Exception:
+            st.warning("Could not check the courses you are a student in.")
+
+    student_courses = st.session_state.get("student_courses", [])
+
+    if student_courses:
+        role_label.write("Role: Instructor and Student")
+        st.subheader("Courses you are a student in")
+
+        for course in student_courses:
+            section = f" ({course['section']})" if course["section"] else ""
+            st.write(f"- {course['name']}{section}")
+
+        st.page_link("pages/Feedback.py", label="See your feedback", icon="💬")
 
     st.divider()
 

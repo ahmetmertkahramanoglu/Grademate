@@ -18,6 +18,21 @@ def list_instructor_courses(
     credentials: Credentials,
 ) -> list[dict]:
     """Retrieve all active courses taught by the authenticated user."""
+    return _list_active_courses(credentials, teacherId="me")
+
+
+def list_student_courses(
+    credentials: Credentials,
+) -> list[dict]:
+    """Retrieve all active courses the authenticated user is a student in."""
+    return _list_active_courses(credentials, studentId="me")
+
+
+def _list_active_courses(
+    credentials: Credentials,
+    **membership: str,
+) -> list[dict]:
+    """Retrieve all active courses matching the membership filter."""
     classroom = create_classroom_client(credentials)
 
     courses = []
@@ -27,7 +42,7 @@ def list_instructor_courses(
         response = (
             classroom.courses()
             .list(
-                teacherId="me",
+                **membership,
                 courseStates=["ACTIVE"],
                 pageSize=100,
                 pageToken=page_token,

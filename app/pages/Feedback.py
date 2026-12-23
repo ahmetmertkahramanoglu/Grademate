@@ -1,19 +1,20 @@
 """Student feedback page: students see only their own returned grades."""
 
 import streamlit as st
-from auth_helper import get_factory, require_role
+from auth_helper import get_factory, require_login
 
 from grademate.db import session_scope
 from grademate.models.domain import (
     Assignment,
     AuditEntry,
-    Role,
     Submission,
     SubmissionStatus,
     TestOutcome,
 )
 
-user = require_role(Role.STUDENT)
+# Open to every signed-in user: someone who teaches one course can be a student in
+# another. The student_id filter below is what limits the page to their own grades.
+user = require_login()
 
 st.title("💬 Feedback")
 st.write("Here you see only your own returned assignments.")
