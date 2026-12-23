@@ -135,7 +135,7 @@ st.subheader("How it will work")
 st.markdown(
     "1. **Assignments** - Create, add rubric, publish (Steps 8, 10)\n"
     "2. **Review** - Edit proposal, approve (Step 18)\n"
-    "3. **Report** - Class report + CSV (Step 22)\n"
+    "3. **Report** - Class report + Excel/CSV (Step 22)\n"
     "4. **Feedback** - Student sees own feedback (Step 20)"
 )
 
